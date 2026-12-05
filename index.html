@@ -36,6 +36,8 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const toast=(m,bad)=>{const t=document.createElement("div");t.className="toast"+(bad?" bad":"");t.textContent=m;document.getElementById("toast").append(t);setTimeout(()=>t.remove(),3800)};
 const isUrl=u=>{try{return/^https?:$/.test(new URL(u).protocol)}catch{return false}};
 const fd=t=>t?.toDate?t.toDate().toLocaleString():"—";
+const SEG=location.pathname.split("/")[1]||"",KNOWN=["","games","categories","about","contact","game","secret-admin-portal","index.html","404.html"],BASE=location.hostname.endsWith("github.io")&&!KNOWN.includes(SEG)?"/"+SEG:"";
+const PATH=()=>{const p=location.pathname.slice(BASE.length)||"/";return p==="/index.html"||p==="/404.html"?"/":p};
 /* ---- keys ---- */
 const AL="ABCDEFGHJKMNPQRSTUVWXYZ23456789",LIM=256-256%AL.length;
 const genKey=()=>{let s="";while(s.length<16)for(const b of crypto.getRandomValues(new Uint8Array(32)))if(b<LIM&&s.length<16)s+=AL[b%AL.length];return"RIZKA-"+[0,4,8,12].map(i=>s.slice(i,i+4)).join("-")};
@@ -54,14 +56,14 @@ async function redeem(raw,gid){
 let G=null;const games=async()=>G??=(await getDocs(query(collection(db,"games"),where("status","==","published"),where("active","==",true),orderBy("createdAt","desc"),limit(200)))).docs.map(d=>({id:d.id,...d.data()}));
 const card=g=>`<a class="card" data-l href="/game/${esc(g.slug)}"><img loading="lazy" src="${esc(g.thumbnail)}" alt="${esc(g.name)}"><div class="pad"><span class="tag">${esc(g.category)}</span><h3>${esc(g.name)}</h3><p>${esc(g.shortDescription)}</p><div class="meta"><span>v${esc(g.version)}</span><span>${esc(g.size)}</span></div><span class="btn">View Details</span></div></a>`;
 const skel=n=>`<div class="grid">${"<div class=sk></div>".repeat(n)}</div>`;
-const shell=(c,t)=>{document.title=(t?t+" · ":"")+"RizKa Repack";A.innerHTML=`<nav><div class="w"><a data-l href="/" class="brand"><img src="/Logo.png" alt="">RizKa Repack</a><span class="sp"></span><a class="l" data-l href="/">Home</a><a class="l" data-l href="/games">All Games</a><a class="l" data-l href="/categories">Categories</a><a class="l" data-l href="/about">About</a><a class="l" data-l href="/contact">Contact</a></div></nav><main class="w">${c}</main><footer>© ${new Date().getFullYear()} RizKa Repack · Discover. Unlock. Download.</footer>`};
-const go=p=>{history.pushState(null,"",p);route()};
+const shell=(c,t)=>{document.title=(t?t+" · ":"")+"RizKa Repack";A.innerHTML=`<nav><div class="w"><a data-l href="/" class="brand"><img src="${BASE}/Logo.png" alt="">RizKa Repack</a><span class="sp"></span><a class="l" data-l href="/">Home</a><a class="l" data-l href="/games">All Games</a><a class="l" data-l href="/categories">Categories</a><a class="l" data-l href="/about">About</a><a class="l" data-l href="/contact">Contact</a></div></nav><main class="w">${c}</main><footer>© ${new Date().getFullYear()} RizKa Repack · Discover. Unlock. Download.</footer>`};
+const go=p=>{history.pushState(null,"",BASE+p);route()};
 let S={q:"",c:"",sort:"new",n:12};
 async function route(){
- const p=location.pathname,qs=new URLSearchParams(location.search);scrollTo(0,0);
+ const p=PATH(),qs=new URLSearchParams(location.search);scrollTo(0,0);
  if(p.startsWith("/secret-admin-portal"))return admin();
  try{
- if(p==="/"){shell(`<section class="hero"><img src="/Logo.png" alt=""><h1>RizKa Repack</h1><p>DISCOVER. UNLOCK. DOWNLOAD.</p><form class="sb" id="hs"><input name="q" placeholder="Search games…" aria-label="Search games"><button>Search</button></form></section><h2>Featured</h2>${skel(3)}<h2>Latest</h2>${skel(3)}<h2>Categories</h2>`);
+ if(p==="/"){shell(`<section class="hero"><img src="${BASE}/Logo.png" alt=""><h1>RizKa Repack</h1><p>DISCOVER. UNLOCK. DOWNLOAD.</p><form class="sb" id="hs"><input name="q" placeholder="Search games…" aria-label="Search games"><button>Search</button></form></section><h2>Featured</h2>${skel(3)}<h2>Latest</h2>${skel(3)}<h2>Categories</h2>`);
   const gs=await games(),f=gs.filter(g=>g.featured).slice(0,6),cats=[...new Set(gs.map(g=>g.category))];
   const ms=A.querySelectorAll(".grid");ms[0].outerHTML=f.length?`<div class="grid">${f.map(card).join("")}</div>`:`<p style="color:var(--m)">No featured games yet.</p>`;
   A.querySelector(".grid").outerHTML=`<div class="grid">${gs.slice(0,6).map(card).join("")||"<p>No games yet.</p>"}</div>`;
@@ -92,15 +94,15 @@ function keyModal(g){const m=document.createElement("div");m.className="mo";m.in
 /* ---- admin ---- */
 let T="dash",E=null,NEWKEYS=null;
 const F=[["name","Game name","r"],["slug","Slug (a-z, 0-9, -)","r"],["category","Category","r"],["version","Version","r"],["size","Game size (e.g. 12 GB)","r"],["shortDescription","Short description","r"],["fullDescription","Full description","t"],["reqMin","Minimum requirements (OS, CPU, RAM, GPU, storage, DirectX)","t"],["reqRec","Recommended requirements","t"],["os","Supported operating systems",""],["thumbnail","Thumbnail image URL","u"],["banner","Banner image URL (optional)","o"],["drive","Google Drive download link","u"],["alt","Alternative link (optional)","o"],["install","Installation instructions","t"],["notices","Important notices","t"]];
-onAuthStateChanged(auth,()=>{if(location.pathname.startsWith("/secret-admin-portal"))admin()});
+onAuthStateChanged(auth,()=>{if(PATH().startsWith("/secret-admin-portal"))admin()});
 async function isAdm(){const u=auth.currentUser;if(!u||u.isAnonymous)return false;try{const d=await getDoc(doc(db,"admins",u.uid));return d.exists()&&d.data().active===true}catch{return false}}
 async function admin(){document.title="Admin · RizKa Repack";
- if(!await isAdm()){A.innerHTML=`<div class="mo" style="position:static;min-height:100vh"><form class="glass" id="lf"><center><img src="/Logo.png" height="90" alt=""></center><h2>Admin Login</h2><label for="em">Email</label><input id="em" type="email" required autocomplete="username"><label for="pw">Password</label><div class="row" style="flex-wrap:nowrap"><input id="pw" type="password" required autocomplete="current-password"><button type="button" class="g" id="eye" style="flex:0">👁</button></div><div id="le" class="err"></div><div class="row" style="margin-top:14px"><button>Login</button><button type="button" class="g" id="fp">Reset password</button></div></form></div>`;
+ if(!await isAdm()){A.innerHTML=`<div class="mo" style="position:static;min-height:100vh"><form class="glass" id="lf"><center><img src="${BASE}/Logo.png" height="90" alt=""></center><h2>Admin Login</h2><label for="em">Email</label><input id="em" type="email" required autocomplete="username"><label for="pw">Password</label><div class="row" style="flex-wrap:nowrap"><input id="pw" type="password" required autocomplete="current-password"><button type="button" class="g" id="eye" style="flex:0">👁</button></div><div id="le" class="err"></div><div class="row" style="margin-top:14px"><button>Login</button><button type="button" class="g" id="fp">Reset password</button></div></form></div>`;
   eye.onclick=()=>pw.type=pw.type==="password"?"text":"password";
   fp.onclick=async()=>{if(!em.value)return le.textContent="Enter your email first.";try{await sendPasswordResetEmail(auth,em.value);toast("Reset email sent if the account exists.")}catch{le.textContent="Could not send reset email."}};
   lf.onsubmit=async e=>{e.preventDefault();le.textContent="";try{await signInWithEmailAndPassword(auth,em.value,pw.value);if(!await isAdm()){await signOut(auth);le.textContent="This account is not an authorized administrator."}}catch{le.textContent="Invalid email or password."}};return}
  const tabs=[["dash","Dashboard"],["games","Manage Games"],["form","Add New Game"],["keys","Product Keys"],["gen","Generate Keys"],["red","Redemption History"]];
- A.innerHTML=`<div class="w"><div class="row" style="padding:14px 0"><span class="brand" style="flex:0"><img src="/Logo.png" alt="">Admin</span><span class="sp"></span><span style="color:var(--m)">${esc(auth.currentUser.email)}</span><button class="g" id="lo" style="flex:0">Logout</button></div><div class="tabs">${tabs.map(t=>`<button class="${T===t[0]?"":"g"}" data-t="${t[0]}">${t[1]}</button>`).join("")}</div><div id="pn">${skel(2)}</div></div>`;
+ A.innerHTML=`<div class="w"><div class="row" style="padding:14px 0"><span class="brand" style="flex:0"><img src="${BASE}/Logo.png" alt="">Admin</span><span class="sp"></span><span style="color:var(--m)">${esc(auth.currentUser.email)}</span><button class="g" id="lo" style="flex:0">Logout</button></div><div class="tabs">${tabs.map(t=>`<button class="${T===t[0]?"":"g"}" data-t="${t[0]}">${t[1]}</button>`).join("")}</div><div id="pn">${skel(2)}</div></div>`;
  lo.onclick=async()=>{await signOut(auth);go("/")};A.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{T=b.dataset.t;if(T!=="form")E=null;admin()});
  try{await panel()}catch(e){console.error(e);pn.innerHTML=`<div class="glass err">Error: ${esc(e.code||e.message)}</div>`}}
 const allGames=async()=>(await getDocs(query(collection(db,"games"),orderBy("createdAt","desc")))).docs.map(d=>({id:d.id,...d.data()}));
@@ -109,7 +111,7 @@ async function panel(){
  if(T==="dash"){const[gs,ks]=await Promise.all([allGames(),getDocs(collection(db,"productKeys"))]),k=ks.docs.map(d=>kst(d.data())),c=s=>k.filter(x=>x===s).length;
   pn.innerHTML=`<div class="st">${[["Total games",gs.length],["Published",gs.filter(g=>g.status==="published").length],["Drafts",gs.filter(g=>g.status!=="published").length],["Total keys",k.length],["Unused",c("unused")],["Used",c("used")],["Disabled",c("disabled")],["Expired",c("expired")]].map(x=>`<div><b>${x[1]}</b>${x[0]}</div>`).join("")}</div><div class="row" style="margin-top:16px"><button data-t2="form">+ Add game</button><button data-t2="gen" class="g">Generate keys</button></div><div class="glass"><h3>Recent games</h3>${gs.slice(0,5).map(g=>`<div>${esc(g.name)} · ${esc(g.status)}</div>`).join("")||"None yet."}</div>`;
   pn.querySelectorAll("[data-t2]").forEach(b=>b.onclick=()=>{T=b.dataset.t2;admin()})}
- else if(T==="games"){const gs=await allGames();pn.innerHTML=`<div class="glass tw"><table><tr><th>Name</th><th>Category</th><th>Status</th><th>Featured</th><th>Actions</th></tr>${gs.map(g=>`<tr><td>${esc(g.name)}</td><td>${esc(g.category)}</td><td>${esc(g.status)}${g.active?"":" (inactive)"}</td><td>${g.featured?"★":""}</td><td class="row" style="flex-wrap:nowrap"><button class="g" data-e="${g.id}">Edit</button><button class="g" data-p="${g.id}" data-s="${g.status}">${g.status==="published"?"Unpublish":"Publish"}</button><button class="g" data-f="${g.id}" data-v="${!!g.featured}">${g.featured?"Unfeature":"Feature"}</button><a class="btn" target="_blank" href="/game/${esc(g.slug)}">Preview</a><button class="d" data-d="${g.id}">Delete</button></td></tr>`).join("")||"<tr><td>No games yet.</td></tr>"}</table></div>`;
+ else if(T==="games"){const gs=await allGames();pn.innerHTML=`<div class="glass tw"><table><tr><th>Name</th><th>Category</th><th>Status</th><th>Featured</th><th>Actions</th></tr>${gs.map(g=>`<tr><td>${esc(g.name)}</td><td>${esc(g.category)}</td><td>${esc(g.status)}${g.active?"":" (inactive)"}</td><td>${g.featured?"★":""}</td><td class="row" style="flex-wrap:nowrap"><button class="g" data-e="${g.id}">Edit</button><button class="g" data-p="${g.id}" data-s="${g.status}">${g.status==="published"?"Unpublish":"Publish"}</button><button class="g" data-f="${g.id}" data-v="${!!g.featured}">${g.featured?"Unfeature":"Feature"}</button><a class="btn" target="_blank" href="${BASE}/game/${esc(g.slug)}">Preview</a><button class="d" data-d="${g.id}">Delete</button></td></tr>`).join("")||"<tr><td>No games yet.</td></tr>"}</table></div>`;
   pn.onclick=async e=>{const t=e.target.dataset;if(t.e){E=t.e;T="form";admin()}
    if(t.p){await updateDoc(doc(db,"games",t.p),{status:t.s==="published"?"draft":"published",updatedAt:serverTimestamp()});G=null;panel()}
    if(t.f){await updateDoc(doc(db,"games",t.f),{featured:t.v!=="true",updatedAt:serverTimestamp()});G=null;panel()}
@@ -137,5 +139,5 @@ async function panel(){
 /* ---- boot ---- */
 document.addEventListener("click",e=>{const a=e.target.closest("a[data-l]");if(a){e.preventDefault();go(a.getAttribute("href"))}});
 document.addEventListener("submit",e=>{if(e.target.id==="hs"){e.preventDefault();go("/games?q="+encodeURIComponent(e.target.q.value))}});
-addEventListener("popstate",route);route();
+document.querySelector("link[rel=icon]").href=BASE+"/Logo.png";addEventListener("popstate",route);route();
 </script></body></html>
